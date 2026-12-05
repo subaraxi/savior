@@ -34,6 +34,10 @@ text editor or notes app.
 On ChatGPT, Savior also saves the pictures and files in the chat (the ones you uploaded and the ones ChatGPT made)
 in a folder next to the .md file. The links in the .md file open these files.
 
+On ChatGPT, Savior reads the chat the same way the ChatGPT page does, with your own login, one chat at a time,
+only when you press a button. This is not an official OpenAI API, so it may stop working if ChatGPT changes.
+If that happens, Savior falls back to saving the text on the screen and tells you.
+
 For use with ChatGPT, Gemini™, Claude and Qwen. Savior is an independent tool. It is not made by, endorsed by or
 linked to OpenAI, Google, Anthropic or Alibaba.
 

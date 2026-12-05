@@ -48,7 +48,7 @@ This is a careful reading, not legal advice.
 | 33 | Contact / support — Program Policies (2025-05-22) | "Verify that your contact information is correct" / "Provide meaningful customer support for your extension." | Privacy policy has a placeholder for a contact address. | **fail** (owner: add a contact) |
 | 34 | Downloads API — https://developer.chrome.com/docs/extensions/reference/api/downloads (2026-10-29) | `filename`: "A file path relative to the Downloads directory ... possibly containing subdirectories. Absolute paths, empty paths, and paths containing back-references ".." will cause an error." / `uniquify`: "the filename is changed to include a counter before the filename extension." | Savior refuses bad names itself first (same rules as the old bridge), saves with `uniquify` (never overwrites), then reads back the real file name and links to it. | **fixed** |
 | 35 | Permission warnings — https://developer.chrome.com/docs/extensions/reference/permissions-list (2026-09-09) | `downloads`: "Warning displayed: Manage your downloads." | Explained in the listing text. | pass |
-| 36 | Third-party site terms (OpenAI) — https://openai.com/policies/terms-of-use/ (effective January 1, 2026) | "Automatically or programmatically extract data or Output (defined below)." | ChatGPT part reads ChatGPT's private `/backend-api/` with the user's login. | **risk** — see Risk 1 |
+| 36 | Third-party site terms (OpenAI) — https://openai.com/policies/terms-of-use/ (effective January 1, 2026) | "Automatically or programmatically extract data or Output (defined below)." | ChatGPT part reads ChatGPT's private `/backend-api/` with the user's login. | **risk, accepted** (decision A, with safeguards) — see Risk 1 |
 
 ## Risk 1: ChatGPT's private `/backend-api/`
 
@@ -99,41 +99,74 @@ And OpenAI has its own official export (https://help.openai.com/en/articles/7260
   wide sense. I did not read Google's, Anthropic's or Alibaba's terms for Gemini, Claude and Qwen. They may have
   similar lines. **Not checked.**
 
-### Options (the owner decides; I did not remove or hide anything)
+### Evidence from the store (read 2026-12-05)
 
-| Option | What it means | Good | Bad |
+Other ChatGPT exporters are **live on the Chrome Web Store today** and work the same way (the user's own
+ChatGPT session, ChatGPT's own web data):
+
+| Extension (store page) | Users | Version, updated | What its listing says |
 |---|---|---|---|
-| A. Keep as is | Publish 3.0.0 with the ChatGPT data reader. | All features, files included. Proven on 2026-11-11. | Matches the "programmatically extract" wording. OpenAI could object; the API can break. |
-| B. Screen only for ChatGPT in the store build | Store build skips `/backend-api/`, reads the screen like the other sites. | No private API, no token use. | No pictures/files. Long chats may miss parts. Still "extracting" in a wide sense. |
-| C. Use OpenAI's official export | User downloads ChatGPT's official export ZIP; Savior (or a small page) turns one chat from it into Markdown + files. | Uses OpenAI's own export path. No private API. | Big change. Slower for the user (export takes time, comes by email). Needs new code and tests. |
-| D. Publish narrowly first | Publish as "Unlisted" or to trusted testers only. | Fewer users if something goes wrong. | Does not change the terms question. |
-| E. Ask OpenAI | Write to OpenAI and ask if this use is OK. | A clear answer. | May take long or get no answer. |
+| Chat Exporter — https://chromewebstore.google.com/detail/chat-exporter/agbobcaniclgancdkelihaoopoflogad | 38 | 0.1.0, June 11, 2026 | "ChatGPT web backend routes are private and may change." / "Does not persist bearer tokens." / "This extension is not affiliated with, endorsed by, or produced by OpenAI." |
+| ChatGPT Exporter — https://chromewebstore.google.com/detail/chatgpt-exporter/ambnlppcgbggjhmckhfhilglaaicehkg | 414 | 3.7.2, July 9, 2026 | "Export complete ChatGPT conversations with images and files from your current ChatGPT session." |
+| ChatGPT Export — https://chromewebstore.google.com/detail/chatgpt-export/mfocmfdllnjgdjandfjifmokjenhmlbe | 22 | 0.1.0, April 24, 2026 | "it reads conversation data and related page-context values only to call same-origin ChatGPT endpoints required for export" |
+| ExportGPT — https://chromewebstore.google.com/detail/exportgpt-export-chatgpt/jamcijfplmgbngnppdhmbbogjebgfimn | 20K | 2.4, December 2, 2026 | The store marks it "Featured" and says "The publisher has a good record with no history of violations." |
+
+So Google's review **does accept** extensions that openly say they use ChatGPT's private web routes. One of them
+has 20,000 users, a "Featured" badge, and an update three days ago.
+
+I also searched the web for OpenAI acting against such exporters (cease-and-desist letters, takedowns, account
+bans for exporting). **I found none.** The only ban story I found was about a tool sending many requests very
+fast through an unofficial bridge, not about saving one chat. Not finding something is not proof that it never
+happened.
+
+OpenAI's official API does not let a normal user read their own ChatGPT chats. The Compliance API is only for
+ChatGPT Enterprise and Edu workspaces (help.openai.com article 9261474, seen in search results only).
+
+### Decision: A — keep the live ChatGPT reader, with safeguards
+
+Why this is the smart choice:
+- It is Savior's main value (files and pictures, every message). Screen reading (B) loses that.
+- The store accepts the same design today (table above). The store risk is low.
+- The real risk is OpenAI's wording "programmatically extract". The way to keep it small is to behave like a
+  person saving one chat, not like a scraper.
+- The owner rejected the official-export option (C). It is dropped.
+
+Safeguards — what Savior does now, and must keep doing:
+1. Runs **only when the user presses a button**. Never in the background.
+2. **One chat at a time.** No "export all chats" button. Bulk export is what looks like scraping: do not add it.
+3. **Few requests:** per save, 1 login check and 1 for the chat; per file, up to 2 address lookups and up to
+   2 download tries (popup, then page). No retry loops, no waiting and trying again. If ChatGPT says "too many
+   requests" (HTTP 429), that file fails and the user sees why.
+4. The login token is **never saved** and goes **only to chatgpt.com**.
+5. Says plainly, in the listing: it uses ChatGPT's own web data, not an official API, and may stop working.
+   And Savior is not made by OpenAI. (Done in `LISTING.md`.)
+6. If the private API breaks, Savior already falls back to reading the screen (text only) and says so.
+7. Exit plan: if OpenAI ever asks to stop, remove the `/backend-api/` part at once (store build reads the
+   screen only). This is the exit plan, not the plan.
+
+Other options, for the record: B (screen only): exit plan only. C (official export): dropped by the owner.
+D (unlisted first): optional soft start. E (ask OpenAI): optional; a "no" would force the exit plan.
 
 ## Risk 2: the privacy policy needs a public address
 
-The store needs a link to the privacy policy (row 8). This repo is private, and must stay private.
+The store needs a link to the privacy policy (row 8).
 
-GitHub Pages, from https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages
-(redirects to ".../what-is-github-pages"; read 2026-12-05):
-> "GitHub Pages is available in public repositories with GitHub Free and GitHub Free for organizations, and in public and private repositories with GitHub Pro, GitHub Team, GitHub Enterprise Cloud, and GitHub Enterprise Server."
+**Update:** the owner will make this repo public. Then a public link is easy and free:
+- simplest: the file on GitHub, after this pull request is merged:
+  `https://github.com/subaraxi/savior/blob/main/store/PRIVACY.md`
+- or GitHub Pages from the public repo. From https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages (read 2026-12-05):
+  > "GitHub Pages is available in public repositories with GitHub Free"
 
-So with GitHub Free, a private repo **cannot** serve Pages.
-
-| Option | Cost | Note |
-|---|---|---|
-| 1. A second, **public** repo with only the privacy policy (for example `savior-privacy`), served with GitHub Pages | free | The main repo stays private. Only `PRIVACY.md` is public. Recommended. |
-| 2. A public GitHub gist with `PRIVACY.md` | free | Simple. From https://docs.github.com/en/get-started/writing-on-github/editing-and-sharing-content-with-gists/creating-gists: "Secret gists aren't private." A policy is public anyway, so a public gist is fine. |
-| 3. GitHub Pro, then Pages from this private repo | paid | The site would be public, the code would stay private. |
-| 4. A free page on another service (for example Google Sites) | free | Not checked in any page today. |
-| 5. Your own web site / domain | domain cost | Most control. |
-
-I did **not** make the repo public and did not create any page.
+Before making the repo public, check (CLAUDE.md privacy rule):
+- all files and all history: no saved chats, no real names, emails, IDs, tokens or home paths;
+- `test/clean-test.js` has a few prompt lines described as "seen in real exports". If they are the owner's
+  real words, replace them with made-up text first. Git history keeps old text, so decide before going public.
 
 ## What is still owed before submitting (owner)
 
 1. The real manual test in Brave (in the pull request). Until then, the new save path is only proven with
    Node tests and with made-up files in Chromium.
-2. Decide Risk 1 (option A–E).
-3. Pick a public address for `store/PRIVACY.md` (Risk 2), and add a contact address in it.
+2. Risk 1 is decided: option A with safeguards. Keep the safeguards.
+3. Make the repo public (after the privacy check in Risk 2), use the PRIVACY.md link, and add a contact address in it.
 4. Make 1–5 screenshots (1280x800), with made-up chats only.
 5. 2-Step Verification on the developer account.

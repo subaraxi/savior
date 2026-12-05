@@ -52,5 +52,6 @@ Savior sends nothing to the developer. But by Google's rule above, data it reads
 Needed: Savior handles user data (see the FAQ quote above, and FAQ #14: "This policy requires all Products that
 handle user information to post a privacy policy.").
 
-The text is ready in `store/PRIVACY.md`. **It still needs a public address.** Options are in
-`store/POLICY-CHECK.md`, section "Risk 2".
+The text is ready in `store/PRIVACY.md`. When the repo is public and this PR is merged, use
+`https://github.com/subaraxi/savior/blob/main/store/PRIVACY.md` (or a GitHub Pages address).
+See `store/POLICY-CHECK.md`, "Risk 2".
