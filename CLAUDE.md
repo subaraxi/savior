@@ -8,15 +8,24 @@ Claude or Qwen as Markdown. On ChatGPT it also saves the pictures and files
 - `manifest.json`, `popup.html`, `popup.js`: the extension and its popup.
 - `chatgpt.js`: reads a ChatGPT chat from ChatGPT's own data (not an official API).
 - `extractor.js`: reads the other sites from the screen; falls back for ChatGPT.
-- `bridge-server.js`: small local Node server (127.0.0.1:38471) that writes files to disk.
+- `saver.js`: saves the .md and its `-files/` folder with `chrome.downloads`, into
+  `Downloads/Savior/<platform>/`. Used since 3.0.0.
+- `bridge-server.js`: OLD local Node server (127.0.0.1:38471). Not used by the extension
+  any more. Kept, with its test, until the owner confirms the `chrome.downloads` way on a real chat.
+- `icons/`: made by `node tools/make-icons.js`.
+- `tools/build-store-zip.js`: builds `dist/savior-<version>.zip` for the Chrome Web Store
+  (only the extension files). `tools/browser-check.js`: optional real-Chromium check (needs Playwright).
+- `store/`: policy check, privacy policy, listing and permission texts. Never in the zip.
 - `test/`: plain Node tests, no npm packages.
 
-## Tests (run all four; each must exit 0)
+## Tests (run all six; each must exit 0)
 ```bash
 node test/chatgpt-test.js
 node test/bridge-test.js
 node test/clean-test.js
 node test/stitch-test.js
+node test/saver-test.js
+node test/build-test.js
 ```
 A new test must be seen failing without the fix, then passing with it.
 

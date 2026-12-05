@@ -344,7 +344,7 @@
     const slug = rawTitle.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "").slice(0, 80) || "chat";
     const now = new Date();
-    // Lower case: the bridge only accepts [a-z0-9._-] in file names ("T" was refused).
+    // Lower case: file names are only [a-z0-9._-] (saver.js refuses others; "T" was refused).
     const stamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19).toLowerCase();
 
     let md = "---\n";

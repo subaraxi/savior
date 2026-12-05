@@ -2,10 +2,12 @@
 <html>
 <head>
 <meta charset="utf-8">
+<title>Savior</title>
 <style>
   body { width: 260px; margin: 0; padding: 14px; background: #09090b; color: #f4f4f5;
          font: 12px ui-monospace, monospace; }
   h2 { font-size: 13px; color: #38bdf8; margin: 0 0 10px; }
+  p { margin: 0 0 8px; line-height: 1.4; color: #d4d4d8; }
   button { width: 100%; padding: 8px 10px; margin-bottom: 8px; background: #27272a; color: #f4f4f5;
            border: 1px solid #3f3f46; border-radius: 6px; cursor: pointer; font: inherit;
            font-weight: bold; text-align: left; }
@@ -17,13 +19,23 @@
 </style>
 </head>
 <body>
-  <h2>Savior 2.1</h2>
-  <button id="btn-prompts" class="primary">My prompts only (whole chat)</button>
-  <button id="btn-last">My last prompt only</button>
-  <button id="btn-whole">Whole chat (prompts + answers)</button>
-  <button id="btn-diag">Diagnose (a file for Claude)</button>
-  <div id="status">Idle</div>
+  <h2>Savior <span id="version"></span></h2>
+  <div id="consent" hidden>
+    <p>When you press a button, Savior reads the chat in this tab: your prompts,
+       the answers, and (on ChatGPT) the pictures and files in the chat.</p>
+    <p>It saves them as files in your Downloads folder, in "Savior".</p>
+    <p>Nothing is sent to the maker of Savior or to anyone else. No tracking.</p>
+    <button id="btn-agree" class="primary">I agree</button>
+  </div>
+  <div id="main" hidden>
+    <button id="btn-prompts" class="primary">My prompts only (whole chat)</button>
+    <button id="btn-last">My last prompt only</button>
+    <button id="btn-whole">Whole chat (prompts + answers)</button>
+    <button id="btn-diag">Diagnose (a file to report a problem)</button>
+    <div id="status">Idle</div>
+  </div>
   <script src="chatgpt.js"></script>
+  <script src="saver.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

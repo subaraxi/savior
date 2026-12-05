@@ -18,7 +18,7 @@
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
   };
 
-  // A name the bridge accepts: [a-z0-9._-], starts with the file's number.
+  // A safe file name: [a-z0-9._-], starts with the file's number.
   function safeName(name, n, mime) {
     let s = String(name || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
     let ext = "";
@@ -167,6 +167,12 @@
     };
   }
 
+  // A path part made safe for a Markdown link: a name like "01-pic (1).png"
+  // (the browser adds " (1)" on a name clash) becomes "01-pic%20%281%29.png".
+  // Plain names [a-z0-9._-] are left as they are.
+  const linkPart = (s) => String(s).replace(/[^A-Za-z0-9._~-]/g, (c) =>
+    Array.from(new TextEncoder().encode(c), (b) => "%" + b.toString(16).toUpperCase().padStart(2, "0")).join(""));
+
   // results: [{ n, name }] for a saved file, [{ n, error, label }] for a failed one.
   function finalize(content, folder, results) {
     const by = new Map(results.map((r) => [r.n, r]));
@@ -175,7 +181,7 @@
     for (const r of results) if (r.name) saved++; else failed.push(r);
     let out = content.replace(/\(savior-file:(\d+)\)/g, (_, d) => {
       const r = by.get(Number(d));
-      if (r && r.name) return `(${folder}/${r.name})`;
+      if (r && r.name) return `(${linkPart(folder)}/${linkPart(r.name)})`;
       if (!r) failed.push({ n: Number(d), error: "not downloaded", label: "" });
       return `(#file-not-saved-${d})`;
     });
