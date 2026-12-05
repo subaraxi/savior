@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Virtual Chat Test - Google Gemini</title>
+<style>
+  /* overflow-anchor: none, like real virtual lists; without it each redraw moved
+     the scroll, which caused another redraw, and the page ran to the bottom by itself. */
+  #box { height: 400px; overflow-y: auto; overflow-anchor: none; border: 1px solid #888; width: 500px; }
+  user-query, model-response { display: block; height: 48px; margin: 1px 0; overflow: hidden; }
+  #out { white-space: pre-wrap; font: 12px monospace; }
+</style></head><body>
+<!-- Imitates the two things seen on real Gemini on 2026-11-05:
+     (1) only about 10 turns are in the page at once; the rest are removed,
+     (2) older turns are fetched only when you reach the top.
+     30 turns in total. Turns 7 and 8 have the same prompt "ok" with different answers. -->
+<div id="box"><div id="pad-top"></div><div id="list"></div><div id="pad-bot"></div></div>
+<pre id="out">running…</pre>
+<script>
+const TURN_H = 100, WINDOW = 10, TOTAL = 30;
+const turns = Array.from({ length: TOTAL }, (_, i) => ({
+  p: i === 7 || i === 8 ? "ok" : `prompt number ${i + 1}`,
+  a: `answer number ${i + 1}`,
+}));
+let loadedFrom = TOTAL - 10;           // at first only the last 10 turns are known
+const box = document.getElementById("box");
+function render() {
+  const known = TOTAL - loadedFrom;
+  const firstVisible = Math.floor(box.scrollTop / TURN_H);
+  const from = Math.max(0, Math.min(known - WINDOW, firstVisible - 3));
+  const to = Math.min(known, from + WINDOW);
+  document.getElementById("pad-top").style.height = from * TURN_H + "px";
+  document.getElementById("pad-bot").style.height = (known - to) * TURN_H + "px";
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  for (let i = from; i < to; i++) {
+    const t = turns[loadedFrom + i];
+    list.insertAdjacentHTML("beforeend",
+      `<div class="conversation-container" id="turn${loadedFrom + i}">` +
+      `<user-query><span class="cdk-visually-hidden">You said</span><div class="query-text">${t.p}</div></user-query>` +
+      `<model-response><message-content><div class="markdown">${t.a}</div></message-content></model-response></div>`);
+  }
+}
+let fetching = false;
+// A timer, not a "scroll" event: a hidden test tab fires no scroll events.
+let lastTop = -1;
+setInterval(() => { if (box.scrollTop !== lastTop) { lastTop = box.scrollTop; onScroll(); } }, 50);
+function onScroll() {
+  const atTop = box.scrollTop === 0;   // read before render(): the browser may shift it
+  render();
+  if (atTop && loadedFrom > 0 && !fetching) {
+    fetching = true;
+    setTimeout(() => {                  // "network" delay, then 5 older turns appear above
+      const add = Math.min(5, loadedFrom);
+      loadedFrom -= add;
+      render();
+      box.scrollTop = add * TURN_H;
+      fetching = false;
+    }, 300);
+  }
+}
+render();
+box.scrollTop = box.scrollHeight;
+</script>
+<script src="../extractor.js"></script>
+<script>
+(async () => {
+  const o = { host: "gemini.google.com", url: "test" };
+  const one = await window.__saviorExtract("prompts", { ...o, noScroll: true });
+  const walk = await window.__saviorExtract("prompts", o);
+  const last = await window.__saviorExtract("last", o);
+  const want = turns.map((t) => t.p);
+  const got = walk.content.split(/^## Prompt \d+\n\n/m).slice(1).map((s) => s.trim());
+  const res = {
+    oneLook: one.counts,
+    walk: walk.counts,
+    walkLog: walk.log,
+    walkMatchesAll30: JSON.stringify(got) === JSON.stringify(want),
+    last: last.content.split("## Prompt 1\n\n")[1].trim(),
+  };
+  document.getElementById("out").textContent = JSON.stringify(res, null, 1);
+})();
+</script>
+</body></html>

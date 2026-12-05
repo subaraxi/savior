@@ -1,0 +1,10 @@
+# Never commit saved chats, exports or local secrets.
+*.md.bak
+*-files/
+savior-diagnose--*.md
+node_modules/
+*.zip
+*.crx
+*.pem
+.env
+.env.*

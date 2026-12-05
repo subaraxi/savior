@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Chat History Filtering and Review - Google Gemini</title>
+<style>.cdk-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#out{white-space:pre-wrap;font:12px monospace;border-top:2px solid #000;margin-top:20px}</style>
+</head><body>
+<!-- Hand-made imitation of a Gemini chat page. Shape taken from a real Savior export
+     (the "You said" label, the one-line preview ending in "…", nested answer blocks).
+     It is NOT a copy of the real Gemini page. -->
+<div id="chat">
+  <user-query>
+    <span class="cdk-visually-hidden">You said</span>
+    <div class="query-preview">write me a short story about a lighthouse, the tone must be calm an…</div>
+    <div class="query-text"><p class="query-text-line">write me a short story about a lighthouse, the tone must be calm and quiet.</p><p class="query-text-line">use short sentences.</p></div>
+  </user-query>
+  <model-response>
+    <span class="cdk-visually-hidden">Gemini said</span>
+    <message-content><div class="markdown model-response-text"><p>Here is your prompt:</p><pre><code>Here is a short story about a lighthouse keeper.</code></pre></div></message-content>
+  </model-response>
+  <user-query>
+    <span class="cdk-visually-hidden">You said</span>
+    <div class="query-text"><p class="query-text-line">add two more examples</p></div>
+  </user-query>
+  <model-response>
+    <span class="cdk-visually-hidden">Gemini said</span>
+    <message-content><div class="markdown model-response-text"><p>Markdown</p><p>Here is a short story about a lighthouse keeper. Let's begin.</p></div></message-content>
+  </model-response>
+  <user-query>
+    <span class="cdk-visually-hidden">You said</span>
+    <div class="query-text"><p class="query-text-line">add two more examples</p></div>
+  </user-query>
+  <model-response>
+    <message-content><div class="markdown"><p>Done, both added.</p></div></message-content>
+  </model-response>
+</div>
+<pre id="out">running…</pre>
+<script src="../extractor.js"></script>
+<script src="old-scraper.js"></script>
+<script>
+(async () => {
+  const out = [];
+  const opts = { host: "gemini.google.com", url: "https://gemini.google.com/app/test", noScroll: true };
+  for (const mode of ["prompts", "last", "whole"]) {
+    const r = await window.__saviorExtract(mode, opts);
+    out.push(`===== NEW mode=${mode} ok=${r.ok} counts=${JSON.stringify(r.counts)}\n${r.content || r.error}`);
+  }
+  for (const mode of ["single", "whole"]) {
+    const r = runAdvancedSaviorScraper(mode);
+    out.push(`===== OLD mode=${mode}\n${r ? r.content : "null"}`);
+  }
+  document.getElementById("out").textContent = out.join("\n");
+})();
+</script>
+</body></html>
