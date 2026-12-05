@@ -44,7 +44,7 @@ try {
   const z = readZip(fs.readFileSync(zipPath));
   const names = [...z.keys()].sort();
 
-  const want = ["chatgpt.js", "extractor.js", "icons/icon128.png", "icons/icon16.png", "icons/icon32.png",
+  const want = ["extractor.js", "icons/icon128.png", "icons/icon16.png", "icons/icon32.png",
     "icons/icon48.png", "manifest.json", "popup.html", "popup.js", "saver.js"];
   check("zip holds exactly the extension files", JSON.stringify(names) === JSON.stringify(want), names.join(", "));
   for (const bad of [/^test\//, /bridge/, /CLAUDE\.md/, /^store\//, /^tools\//, /\.git/, /\.md$/, /-files\//])
@@ -60,8 +60,7 @@ try {
   check("description at most 132 chars", m.description && m.description.length <= 132, String(m.description && m.description.length));
   check("permissions are only activeTab, scripting, downloads",
     JSON.stringify([...m.permissions].sort()) === JSON.stringify(["activeTab", "downloads", "scripting"]), JSON.stringify(m.permissions));
-  check("host permissions are only chatgpt.com and its file host",
-    JSON.stringify(m.host_permissions) === JSON.stringify(["https://chatgpt.com/*", "https://*.oaiusercontent.com/*"]), JSON.stringify(m.host_permissions));
+  check("no host permissions (activeTab is enough)", !m.host_permissions, JSON.stringify(m.host_permissions));
   check("no optional permissions, no content scripts, no background", !m.optional_permissions && !m.optional_host_permissions && !m.content_scripts && !m.background, JSON.stringify(Object.keys(m)));
 
   // Every file the manifest names is in the zip, and icons have the right size.
@@ -74,7 +73,7 @@ try {
   check("popup file is in the zip", z.has(m.action.default_popup), m.action.default_popup);
   const html = z.get("popup.html").toString("utf8");
   const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((x) => x[1]);
-  check("popup loads only scripts from the zip", scripts.length === 3 && scripts.every((s) => z.has(s)), scripts.join(", "));
+  check("popup loads only scripts from the zip", scripts.length === 2 && scripts.every((s) => z.has(s)), scripts.join(", "));
 
   // No remote code, no bridge, no analytics.
   const code = names.filter((n) => /\.(js|html|json)$/.test(n)).map((n) => [n, z.get(n).toString("utf8")]);
@@ -82,6 +81,7 @@ try {
     check(`${n}: no eval / new Function / string timers`, !/\beval\s*\(|new\s+Function\s*\(|set(Timeout|Interval)\s*\(\s*["'`]/.test(t), n);
     check(`${n}: no script from the web`, !/<script[^>]+src="(https?:)?\/\//i.test(t) && !/import\s*\(\s*["'`]https?:/.test(t), n);
     check(`${n}: no local bridge address`, !/127\.0\.0\.1|localhost|38471/.test(t), n);
+    check(`${n}: no ChatGPT private API, no login token`, !/backend-api|api\/auth\/session|accessToken|Authorization|oaiusercontent|__saviorChatgpt/i.test(t), n);
     check(`${n}: no analytics`, !/google-analytics|googletagmanager|gtag\(|mixpanel|segment\.io|sentry/i.test(t), n);
   }
 } finally {

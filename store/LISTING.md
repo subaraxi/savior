@@ -31,12 +31,8 @@ The file goes into your Downloads folder, in "Savior". It has a short header (ti
 answers were found) and then each prompt and answer in order. Markdown is plain text, so you can open it in any
 text editor or notes app.
 
-On ChatGPT, Savior also saves the pictures and files in the chat (the ones you uploaded and the ones ChatGPT made)
-in a folder next to the .md file. The links in the .md file open these files.
-
-On ChatGPT, Savior reads the chat the same way the ChatGPT page does, with your own login, one chat at a time,
-only when you press a button. This is not an official OpenAI API, so it may stop working if ChatGPT changes.
-If that happens, Savior falls back to saving the text on the screen and tells you.
+Savior saves the text that is on the screen (not pictures or files). For a long chat it scrolls through the
+chat to read all of it, and it warns you if something may be missing.
 
 For use with ChatGPT, Gemini™, Claude and Qwen. Savior is an independent tool. It is not made by, endorsed by or
 linked to OpenAI, Google, Anthropic or Alibaba.
@@ -47,9 +43,9 @@ Private by design:
 • Nothing is sent to the maker of Savior or to anyone else. No account, no server, no analytics, no ads.
 
 Permissions:
-• "Manage your downloads": to save the .md file and its files in your Downloads folder.
-• Access to chatgpt.com and its file host: to download the pictures and files of the ChatGPT chat you save.
+• "Manage your downloads": to save the .md file in your Downloads folder.
 • Access to the current tab only after you click the button: to read the chat you asked to save.
+• No access to any site in the background. No network requests.
 
 Gemini is a trademark of Google LLC. Use of this trademark is subject to Google Permissions.
 ChatGPT, Claude and Qwen are trademarks of their owners.
@@ -65,8 +61,8 @@ English.
 
 ## Single purpose (paste into the Privacy practices tab)
 
-Savior has one purpose: save the user's own AI chat from the current tab as a Markdown file (with its pictures and
-files on ChatGPT) in the user's Downloads folder, when the user asks for it.
+Savior has one purpose: save the user's own AI chat from the current tab as a Markdown file in the user's
+Downloads folder, when the user asks for it.
 
 ## Images still to make (owner)
 

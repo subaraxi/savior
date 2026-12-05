@@ -9,7 +9,7 @@ It works with ChatGPT, Gemini, Claude and Qwen. It is not made by, or linked to,
 
 - Savior reads a chat **only when you press one of its buttons**.
 - It saves the chat **on your computer**, in your Downloads folder.
-- **Nothing leaves your computer** except the normal requests to the chat site you are already using.
+- **Nothing leaves your computer.** Savior makes no network requests.
 - The maker of Savior gets **nothing**: no chats, no files, no usage data, no analytics, no tracking.
 
 ## What Savior reads
@@ -17,14 +17,11 @@ It works with ChatGPT, Gemini, Claude and Qwen. It is not made by, or linked to,
 When you open Savior on a chat page and press a button, Savior reads, from that tab only:
 
 - the chat's title and the page address,
-- your prompts and (if you choose "Whole chat") the answers,
-- on ChatGPT only: the pictures and files in the chat (ones you uploaded and ones ChatGPT made), and their names.
+- your prompts and (if you choose "Whole chat") the answers.
 
-On ChatGPT, Savior asks chatgpt.com for the chat's own data and files. To do this it uses the login that is
-already in your browser. Your login token is used only inside the chatgpt.com tab and in requests to ChatGPT's
-own servers (chatgpt.com and its file host, oaiusercontent.com). It is never saved and never sent anywhere else.
-
-On Gemini, Claude and Qwen, Savior reads the text that is on the screen.
+Savior reads only the text that is on the screen. It does not use your login, it does not read passwords or
+login tokens, and it makes no network requests of its own. To load older messages of a long chat, it scrolls
+the chat page, as you would.
 
 The "Diagnose" button saves a small report about how the page is built (element names, counts and very short
 bits of text). It is saved on your computer, like a chat. It is never sent anywhere. You can choose to share it
@@ -35,14 +32,13 @@ with someone when you report a problem.
 Everything is saved with your browser's own download feature, in your Downloads folder:
 
 - `Downloads/Savior/<site>/<chat-name>.md`
-- `Downloads/Savior/<site>/<chat-name>-files/` (pictures and files, ChatGPT only)
 
 Savior also remembers one thing inside the browser: that you pressed "I agree" on its first screen.
 
 ## What Savior does not do
 
-- It does not send your chats, files or any other data to the maker of Savior or to any third party.
-- It has no server. It has no analytics, no ads and no tracking.
+- It does not send your chats or any other data to the maker of Savior or to any third party.
+- It makes no network requests. It has no server. It has no analytics, no ads and no tracking.
 - It does not sell data, and it does not use data for ads or to decide credit or loans.
 - It does not read other tabs, other sites or your browsing history.
 - It does not read, open, change or delete your other downloads.

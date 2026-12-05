@@ -268,24 +268,6 @@
       for (const e of m.el.querySelectorAll("[class]")) for (const c of e.classList) classes.add(c);
       out.push(`    (${m.el.querySelectorAll("*").length} elements inside; classes: ${Array.from(classes).slice(0, 25).join(" ")})`);
     }
-    // ChatGPT: the shape of the chat's own data (no message text) and whether
-    // each file has a download address.
-    const gpt = window.__saviorChatgpt;
-    if (platform === "chatgpt" && gpt) {
-      out.push("", "chatgpt data:");
-      try {
-        const { cid, conv } = await gpt.load();
-        out.push(`  loaded, ${Object.keys(conv.mapping || {}).length} nodes, top keys: ${Object.keys(conv).slice(0, 30).join(" ")}`);
-        for (const line of gpt.shape(conv)) out.push(`  ${line}`);
-        const r = gpt.render(conv, "whole", { url: location.href, now: new Date() });
-        out.push(`  rendered: ${r.counts.prompts} prompts, ${r.counts.answers} answers, ${r.files.length} files`);
-        for (const f of r.files) {
-          await gpt.resolve(f, cid);
-          out.push(`  file ${f.n}: ${f.kind} ${f.id || f.path} image=${f.image} mime=${f.mime || "-"} -> ${f.url ? "address on " + new URL(f.url).host : f.error}`);
-        }
-      } catch (e) { out.push(`  FAILED: ${e.message || e}`); }
-      out.push("");
-    }
     const t0 = Date.now();
     const log = [];
     const { msgs, gaps } = await harvest(adapter, "whole", log, true);
@@ -310,22 +292,6 @@
     const log = [];
     if (mode === "diagnose") return diagnose(platform, adapter, opts);
 
-    // ChatGPT: read the chat's own data (chatgpt.js) instead of the screen. It
-    // has every message and names every file. If it fails for any reason, say
-    // why and read the screen as before (text only, no files).
-    const gpt = window.__saviorChatgpt;
-    let note = "";
-    if (platform === "chatgpt" && gpt && !opts.noScroll && ["prompts", "last", "whole"].includes(mode)) {
-      try {
-        const { cid, conv } = await gpt.load();
-        const r = gpt.render(conv, mode, { url: opts.url || location.href, now: new Date() });
-        for (const f of r.files) await gpt.resolve(f, cid);
-        return { ok: true, platform, method: "chatgpt-data", ...r, log };
-      } catch (e) {
-        note = `ChatGPT data not usable (${e.message || e}). Read the screen instead: text only, no files.`;
-        log.push(note);
-      }
-    }
     const { msgs, gaps } = opts.noScroll ? { msgs: collect(adapter), gaps: null } : await harvest(adapter, mode, log, !!opts.trace);
     const prompts = msgs.filter((m) => m.role === "user");
     const answers = msgs.filter((m) => m.role === "assistant");
@@ -357,7 +323,7 @@
     md += `answers_found: ${answers.length}\n`;
     md += `saved: ${picked.length}\n`;
     md += `gaps: ${gaps === null ? "unknown" : gaps}\n`;
-    if (note) md += `method: screen\nnote: ${yamlStr(note)}\n`;
+    md += "method: screen\n";
     md += "---\n\n";
 
     let p = 0, a = 0;
@@ -373,7 +339,6 @@
       content: md,
       counts: { prompts: prompts.length, answers: answers.length, saved: picked.length, gaps },
       log,
-      note,
     };
   };
 })();

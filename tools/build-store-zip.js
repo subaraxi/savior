@@ -8,7 +8,7 @@ const zlib = require("zlib");
 
 const ROOT = path.join(__dirname, "..");
 const FILES = [
-  "manifest.json", "popup.html", "popup.js", "chatgpt.js", "extractor.js", "saver.js",
+  "manifest.json", "popup.html", "popup.js", "extractor.js", "saver.js",
   "icons/icon16.png", "icons/icon32.png", "icons/icon48.png", "icons/icon128.png",
 ];
 

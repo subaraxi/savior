@@ -5,10 +5,6 @@
   "version": "3.0.0",
   "description": "Save your own AI chats as Markdown files on your computer. For use with ChatGPT, Gemini™, Claude and Qwen. Not made by them.",
   "permissions": ["activeTab", "scripting", "downloads"],
-  "host_permissions": [
-    "https://chatgpt.com/*",
-    "https://*.oaiusercontent.com/*"
-  ],
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

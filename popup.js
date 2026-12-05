@@ -1,9 +1,7 @@
-// Savior popup. Reads the chat in the active tab (chatgpt.js + extractor.js)
+// Savior popup. Reads the chat on the screen of the active tab (extractor.js)
 // and saves it with chrome.downloads (saver.js) into Downloads/Savior/<platform>/.
-// Nothing is sent anywhere except to the chat site itself (to read the chat
-// and its files) and to the browser's Downloads folder.
-const lib = window.__saviorChatgpt; // safeName + finalize, from chatgpt.js
-const S = window.__saviorSaver;     // from saver.js
+// Nothing is sent anywhere: the text goes from the tab to the Downloads folder.
+const S = window.__saviorSaver; // from saver.js
 const saver = S.create({
   downloads: chrome.downloads,
   createUrl: (blob) => URL.createObjectURL(blob),
@@ -33,30 +31,13 @@ function status(text, kind = "info") {
   el.className = kind;
 }
 
-// Download one ChatGPT file into memory. First the popup tries; if it cannot,
-// the chat page itself fetches it (with the user's login there).
-async function getBytes(tabId, f) {
-  try {
-    const r = await fetch(f.url, { credentials: "include" });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return { type: r.headers.get("content-type") || "", bytes: await r.arrayBuffer() };
-  } catch (first) {
-    const [res] = await chrome.scripting.executeScript({
-      target: { tabId }, func: (u) => window.__saviorChatgpt.fetchB64(u), args: [f.url],
-    });
-    const p = res && res.result;
-    if (!p || !p.ok) throw new Error(`popup: ${first.message}; page: ${p ? p.error : "no result"}`);
-    return { type: p.type || "", bytes: Uint8Array.from(atob(p.b64), (c) => c.charCodeAt(0)).buffer };
-  }
-}
-
 async function run(mode) {
   if (localStorage.getItem(CONSENT_KEY) !== "yes") return showConsent(true);
   for (const b of document.querySelectorAll("button")) b.disabled = true;
   try {
-    status(mode === "last" ? "Reading…" : "Reading the whole chat…");
+    status(mode === "last" ? "Reading…" : "Reading the whole chat… keep this window open");
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["chatgpt.js", "extractor.js"] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["extractor.js"] });
     const [res] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: (m) => window.__saviorExtract(m),
@@ -65,26 +46,13 @@ async function run(mode) {
     const out = res && res.result;
     if (!out || !out.ok) return status(out ? out.error : "No result from the page.", "err");
 
-    const found = `Found ${out.counts.prompts} prompts, ${out.counts.answers} answers.`;
-    status(`${found} Saving…`);
-    const { md, results } = await S.saveChat({
-      saver, lib, out,
-      getBytes: (f) => getBytes(tab.id, f),
-      progress: (i, n) => status(`${found}\nFile ${i} of ${n}… keep this window open`),
-    });
-
-    let filesLine = "";
-    const bad = results.filter((r) => !r.name);
-    if (out.files) {
-      filesLine = `\nFiles: ${results.length - bad.length} saved, ${bad.length} failed` +
-        bad.slice(0, 3).map((r) => `\n  ${r.n}. ${r.label}: ${r.error}`).join("");
-    }
-    if (!md.success) return status(`Not saved: ${md.error}${filesLine}`, "err");
+    status(`Found ${out.counts.prompts} prompts, ${out.counts.answers} answers. Saving…`);
+    const { md } = await S.saveChat({ saver, out });
+    if (!md.success) return status(`Not saved: ${md.error}`, "err");
     const g = out.counts.gaps;
-    let warn = g === 0 ? "" : g === null ? "\nWARNING: could not check for missing parts" : `\nWARNING: ${g} gap(s), something may be missing`;
-    if (out.note) warn += `\nWARNING: ${out.note}`;
+    const warn = g === 0 ? "" : g === null ? "\nWARNING: could not check for missing parts" : `\nWARNING: ${g} gap(s), something may be missing`;
     const what = mode === "diagnose" ? "Saved the diagnose file" : `Saved ${out.counts.saved} of ${out.counts.prompts} prompts / ${out.counts.answers} answers`;
-    status(`${what}${filesLine}${warn}\n${md.path}`, warn || bad.length ? "err" : "ok");
+    status(`${what}${warn}\n${md.path}`, warn ? "err" : "ok");
   } catch (e) {
     status(`Error: ${e.message || e}`, "err");
   } finally {

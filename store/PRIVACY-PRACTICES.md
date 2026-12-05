@@ -11,13 +11,13 @@ So Savior must declare what it reads, even though nothing leaves the computer.
 
 ## 1. Single purpose description
 
-Savior has one purpose: save the user's own AI chat from the current tab as a Markdown file (with its pictures and
-files on ChatGPT) in the user's Downloads folder, when the user asks for it.
+Savior has one purpose: save the user's own AI chat from the current tab as a Markdown file in the user's
+Downloads folder, when the user asks for it.
 
 ## 2. Permission justification
 
 Copy each text from `store/PERMISSIONS.md` (column "Text to paste in the dashboard"):
-`activeTab`, `scripting`, `downloads`, host `https://chatgpt.com/*`, host `https://*.oaiusercontent.com/*`.
+`activeTab`, `scripting`, `downloads`. (No host permissions.)
 
 ## 3. Remote code
 
@@ -34,12 +34,12 @@ Savior sends nothing to the developer. But by Google's rule above, data it reads
 | Personally identifiable information | No | Savior does not ask for or look for name, address, email, age or ID numbers. (A chat may contain them if the user wrote them. Savior does not pick them out.) |
 | Health information | No | Not read on purpose. |
 | Financial and payment information | No | Not read. |
-| Authentication information | **Yes (recommended)** | On ChatGPT, `chatgpt.js` reads the user's session token from chatgpt.com and sends it only to chatgpt.com, to read the chat. It is not stored and never sent elsewhere. A reviewer reading the code will see this, so it is better to declare it. Owner decides. |
+| Authentication information | No | Savior does not read logins, passwords or tokens. It only reads the text on the screen. |
 | Personal communications | **Yes** | The chat messages themselves ("text or chat messages"). |
 | Location | No | Not read. |
 | Web history | No | Savior saves the address of the one chat page being saved, inside the file. It does not read history. |
 | User activity | No | No click, scroll or key logging. (The reader scrolls the chat page itself to load older messages; it does not record what the user does.) |
-| Website content | **Yes** | Text, pictures and files of the chat page. |
+| Website content | **Yes** | The text of the chat page. |
 
 ## 5. Certifications (tick all three; all are true)
 
