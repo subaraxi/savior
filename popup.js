@@ -51,7 +51,7 @@ async function run(mode) {
     if (!md.success) return status(md.misplaced ? `Careful: ${md.error}` : `Not saved: ${md.error}`, "err");
     const g = out.counts.gaps;
     const warn = g === 0 ? "" : g === null ? "\nWARNING: could not check for missing parts" : `\nWARNING: ${g} gap(s), something may be missing`;
-    const what = mode === "diagnose" ? "Saved the diagnose file" : `Saved ${out.counts.saved} of ${out.counts.prompts} prompts / ${out.counts.answers} answers`;
+    const what = S.describe(mode, out.counts);
     status(`${what}${warn}\n${md.path}`, warn ? "err" : "ok");
   } catch (e) {
     status(`Error: ${e.message || e}`, "err");

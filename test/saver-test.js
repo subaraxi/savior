@@ -233,6 +233,22 @@ const md = (filename = "a--whole--x.md", platform = "chatgpt", content = "## Pro
     check("saveChat: one .md, same text", r.md.success && b.calls.length === 1 && b.disk.get("Savior/gemini/x--whole--y.md").toString() === out.content, JSON.stringify(r));
   }
 
+  // ---- the popup's "Saved ..." line (owner saw "Saved 10 of 5 prompts / 5 answers"
+  //      on 2026-12-09: 10 was prompts + answers together) ----
+  {
+    const say = (mode, counts) => typeof S.describe === "function" ? S.describe(mode, counts) : "(no describe)";
+    const whole = say("whole", { prompts: 5, answers: 5, saved: 10 });
+    check("message, whole chat: 5 prompts and 5 answers", whole === "Saved the whole chat: 5 prompts and 5 answers", whole);
+    const pr = say("prompts", { prompts: 5, answers: 5, saved: 5 });
+    check("message, prompts only", pr === "Saved your 5 prompts (no answers)", pr);
+    const last = say("last", { prompts: 5, answers: 5, saved: 1 });
+    check("message, last prompt", last === "Saved your last prompt (prompt 5 of 5)", last);
+    const one = say("whole", { prompts: 1, answers: 1, saved: 2 });
+    check("message, singular", one === "Saved the whole chat: 1 prompt and 1 answer", one);
+    const diag = say("diagnose", { prompts: 5, answers: 5, saved: 10 });
+    check("message, diagnose", diag === "Saved the diagnose file", diag);
+  }
+
   finished = true;
   console.log(fail ? `\n${fail} FAILED` : "\nall passed");
   process.exit(fail ? 1 : 0);

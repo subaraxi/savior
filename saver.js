@@ -109,5 +109,15 @@
     return { md: await saver.saveMd({ platform: out.platform, filename: out.filename, content: out.content }) };
   }
 
-  window.__saviorSaver = { create, saveChat };
+  // The popup's "Saved ..." line. counts.saved is prompts + answers together,
+  // so it is never shown next to the prompt count.
+  function describe(mode, counts) {
+    const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
+    if (mode === "diagnose") return "Saved the diagnose file";
+    if (mode === "last") return `Saved your last prompt (prompt ${counts.prompts} of ${counts.prompts})`;
+    if (mode === "prompts") return `Saved your ${n(counts.prompts, "prompt")} (no answers)`;
+    return `Saved the whole chat: ${n(counts.prompts, "prompt")} and ${n(counts.answers, "answer")}`;
+  }
+
+  window.__saviorSaver = { create, saveChat, describe };
 })();
