@@ -53,6 +53,17 @@
     async function save(rel, blob) {
       const url = env.createUrl(blob);
       const w = waiter();
+      // If another extension listens to onDeterminingFilename (seen in Brave on
+      // 2026-12-09), the `filename` given to download() can be lost and the file
+      // gets a random id as its name. So Savior also suggests its name here, for
+      // its own download only (matched by its unique blob URL). Any other
+      // download gets suggest() with no name: Savior leaves it alone.
+      const namer = (item, suggest) => {
+        if (item && item.url === url) suggest({ filename: rel, conflictAction: "uniquify" });
+        else suggest();
+      };
+      const naming = env.downloads.onDeterminingFilename;
+      if (naming) naming.addListener(namer);
       try {
         let id;
         try {
@@ -66,6 +77,7 @@
         if (!it || !it.filename) return { error: "the browser did not say where it saved the file" };
         return { path: it.filename };
       } finally {
+        if (naming) naming.removeListener(namer);
         w.stop();
         env.revokeUrl(url);
       }
@@ -81,8 +93,11 @@
       const r = await save(`${ROOT}/${platform}/${filename}`, new Blob([content], { type: "text/markdown" }));
       if (r.error) return fail(r.error);
       const [root, plat] = tail(r.path, 3);
+      // The file IS on disk, but not where Savior put it: most likely another
+      // extension that renames downloads won (see save()). Say so plainly.
       if (root !== ROOT || plat !== platform)
-        return fail(`saved to an unexpected place: ${r.path}`);
+        return { success: false, misplaced: true, path: r.path,
+                 error: `saved, but in the wrong place: ${r.path}. Another extension that handles downloads changed the name. Turn that extension off, or remove Savior and load it again, then save again.` };
       return { success: true, path: r.path };
     }
 

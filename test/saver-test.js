@@ -24,7 +24,7 @@ const DL = "/fake/Downloads";
 // A fake browser: chrome.downloads + blob URLs + a fake disk (path -> Buffer).
 function fakeBrowser(opts = {}) {
   const disk = new Map(Object.entries(opts.disk || {}).map(([k, v]) => [k, Buffer.from(v)]));
-  const blobs = new Map(), revoked = new Set(), calls = [], items = new Map(), listeners = new Set();
+  const blobs = new Map(), revoked = new Set(), calls = [], items = new Map(), listeners = new Set(), namers = new Set();
   let nextUrl = 1, nextId = 1;
   const fire = (delta) => { for (const f of [...listeners]) f(delta); };
   const downloads = {
@@ -36,6 +36,15 @@ function fakeBrowser(opts = {}) {
       if (typeof o.filename !== "string" || o.filename.startsWith("/") || o.filename.split("/").includes(".."))
         throw new Error("Invalid filename");
       let rel = opts.moveTo ? opts.moveTo(o.filename) : o.filename;
+      // Like Chrome with another extension's onDeterminingFilename listener that
+      // calls suggest() with no name: the name asked for is lost and a blob
+      // download gets a random id as its name, unless a listener suggests one.
+      if (opts.otherNamer) {
+        let suggested = null;
+        for (const f of [...namers]) f({ id: nextId, url: o.url, filename: `${DL}/00000000-guid.md`, byExtensionId: "savior-id" },
+                                      (sug) => { if (sug && sug.filename) suggested = sug; });
+        rel = suggested ? suggested.filename : "00000000-guid.md";
+      }
       if (disk.has(rel) && o.conflictAction === "uniquify") {
         const ext = path.extname(rel), stem = rel.slice(0, rel.length - ext.length);
         let i = 1;
@@ -62,13 +71,14 @@ function fakeBrowser(opts = {}) {
     },
     async search(q) { const it = items.get(q.id); return it ? [{ ...it }] : []; },
     onChanged: { addListener: (f) => listeners.add(f), removeListener: (f) => listeners.delete(f) },
+    onDeterminingFilename: { addListener: (f) => namers.add(f), removeListener: (f) => namers.delete(f) },
   };
   const env = {
     downloads,
     createUrl: (blob) => { const u = `blob:fake/${nextUrl++}`; blobs.set(u, blob); return u; },
     revokeUrl: (u) => revoked.add(u),
   };
-  return { env, disk, calls, revoked, listeners };
+  return { env, disk, calls, revoked, listeners, namers };
 }
 
 const md = (filename = "a--whole--x.md", platform = "chatgpt", content = "## Prompt 1\n\nhi\n") => ({ platform, filename, content });
@@ -164,12 +174,44 @@ const md = (filename = "a--whole--x.md", platform = "chatgpt", content = "## Pro
     check("finish without an event is still seen", r.success === true, JSON.stringify(r));
   }
 
+  // ---- another extension listens to onDeterminingFilename (seen in Brave on
+  //      2026-12-09: the file was saved as Downloads/<random id>.md) ----
+  {
+    const b = fakeBrowser({ otherNamer: true });
+    const saver = S.create(b.env);
+    const r = await saver.saveMd(md("x--whole--y.md", "gemini"));
+    check("other extension's namer: still saved as Savior/<platform>/<name>.md",
+      r.success && b.disk.has("Savior/gemini/x--whole--y.md") && !b.disk.has("00000000-guid.md"), JSON.stringify(r));
+    check("other extension's namer: our name listener removed after", b.namers.size === 0, String(b.namers.size));
+    // Only our own download gets our name; any other download is left alone.
+    let other = "not called";
+    const saver2 = S.create({ ...b.env, downloads: { ...b.env.downloads, download: async (o) => {
+      for (const f of [...b.namers]) f({ id: 999, url: "https://example.invalid/other.pdf", filename: "other.pdf" }, (sug) => { other = sug === undefined ? "no name" : JSON.stringify(sug); });
+      return b.env.downloads.download(o);
+    } } });
+    await saver2.saveMd(md("z.md", "gemini"));
+    check("other downloads: Savior suggests no name for them", other === "no name", other);
+  }
+
   // ---- another extension or the user put the file somewhere else ----
   {
     const b = fakeBrowser({ moveTo: (rel) => "Other/" + rel.split("/").pop() });
     const saver = S.create(b.env);
     const r = await saver.saveMd(md("a.md"));
     check("moved .md: reported as an error, with the real path", r.success === false && r.error.includes(`${DL}/Other/a.md`), JSON.stringify(r));
+  }
+
+  // ---- the other extension was installed after Savior: Chrome lets it win
+  //      (seen in real Chromium on 2026-12-09). The file is on disk, but under
+  //      a random name. Say that plainly and say how to fix it. ----
+  {
+    const b = fakeBrowser({ moveTo: () => "00000000-guid.md" });
+    const saver = S.create(b.env);
+    const r = await saver.saveMd(md("a.md"));
+    check("renamed by a newer extension: marked as saved in the wrong place",
+      r.success === false && r.misplaced === true && r.path === `${DL}/00000000-guid.md`, JSON.stringify(r));
+    check("renamed by a newer extension: message says why and how to fix",
+      /another extension/i.test(r.error) && /remove Savior and load it again/.test(r.error), r.error);
   }
 
   // ---- a download that never ends: give up after the time limit ----

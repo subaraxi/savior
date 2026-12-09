@@ -4,13 +4,20 @@
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path"), os = require("os");
 const ext = path.resolve(process.argv[2] || path.join(__dirname, ".."));
+// Optional 3rd argument: another unpacked extension to load next to Savior
+// (for example one that listens to chrome.downloads.onDeterminingFilename).
+const other = process.argv[3] ? path.resolve(process.argv[3]) : "";
+// Optional 4th argument "savior-first": install Savior BEFORE the other one.
+// Then Chrome lets the other extension's name win (seen 2026-12-09).
+const order = process.argv[4] === "savior-first" ? [ext, other] : [other, ext];
 (async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "savior-real-"));
   const dl = path.join(work, "Downloads"), prof = path.join(work, "profile");
   fs.mkdirSync(path.join(prof, "Default"), { recursive: true });
   fs.writeFileSync(path.join(prof, "Default", "Preferences"), JSON.stringify({ download: { default_directory: dl, prompt_for_download: false } }));
   const ctx = await chromium.launchPersistentContext(prof, { channel: "chromium", headless: true, acceptDownloads: true,
-    args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
+    args: [`--disable-extensions-except=${order.filter(Boolean).join(",")}`, `--load-extension=${order.filter(Boolean).join(",")}`] });
+  if (other) await new Promise((r) => setTimeout(r, 1500)); // let its service worker start
   const page = await ctx.newPage();
   const hex = require("crypto").createHash("sha256").update(path.resolve(ext)).digest("hex").slice(0, 32);
   const id = [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");

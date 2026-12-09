@@ -12,7 +12,7 @@ Only three permissions. **No host permissions.**
 |---|---|---|
 | `activeTab` | Savior only works on the tab you are looking at, and only after you click its toolbar button. Then it may run its reader in that tab. No access to other tabs or sites. | "Savior reads the chat in the current tab only after the user clicks the toolbar button and then a Save button. activeTab gives this one-time access without access to other tabs or sites." |
 | `scripting` | To run Savior's own reader (`extractor.js`, inside the package) in that tab. | "Used with activeTab to run Savior's own packaged script (no remote code) in the current chat tab, to read the text of the chat the user asked to save." |
-| `downloads` | To save the `.md` file into the Downloads folder, under `Savior/<site>/`. Chrome shows: "Manage your downloads". | "Used to save the chat as a Markdown file into the user's Downloads folder (Downloads/Savior/...). This is the whole purpose of the extension. Savior does not read, open, change or delete any other download." |
+| `downloads` | To save the `.md` file into the Downloads folder, under `Savior/<site>/`. Chrome shows: "Manage your downloads". | "Used to save the chat as a Markdown file into the user's Downloads folder (Downloads/Savior/...). This is the whole purpose of the extension. Savior does not read, open, change or delete any other download. While it saves, it listens to onDeterminingFilename only to keep the name of its own file; for any other download it suggests nothing." |
 
 Remote code: **none**. Every script is in the package. No `eval`, no `new Function`, no `<script>` from the web.
 Network requests: **none**. The packaged code has no `fetch`, `XMLHttpRequest` or `WebSocket`.

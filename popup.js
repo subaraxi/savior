@@ -48,7 +48,7 @@ async function run(mode) {
 
     status(`Found ${out.counts.prompts} prompts, ${out.counts.answers} answers. Saving…`);
     const { md } = await S.saveChat({ saver, out });
-    if (!md.success) return status(`Not saved: ${md.error}`, "err");
+    if (!md.success) return status(md.misplaced ? `Careful: ${md.error}` : `Not saved: ${md.error}`, "err");
     const g = out.counts.gaps;
     const warn = g === 0 ? "" : g === null ? "\nWARNING: could not check for missing parts" : `\nWARNING: ${g} gap(s), something may be missing`;
     const what = mode === "diagnose" ? "Saved the diagnose file" : `Saved ${out.counts.saved} of ${out.counts.prompts} prompts / ${out.counts.answers} answers`;
