@@ -60,4 +60,5 @@ If this policy changes, the new version will be posted at this same address, wit
 
 ## Contact
 
-Questions: [OWNER: add a contact email or page before publishing].
+Questions: open an issue at https://github.com/subaraxi/savior/issues.
+Issues are public, so do not put private chat text in them.
