@@ -62,6 +62,16 @@ async function postFile(q, body, origin = ORIGIN) {
     const pre = await fetch(`${base}/file?x=1`, { method: "OPTIONS", headers: { Origin: ORIGIN } });
     check("preflight ok", pre.status === 204 && pre.headers.get("access-control-allow-origin") === ORIGIN, String(pre.status));
 
+    // A path that is not a valid address must get an answer, not stop the server.
+    const odd = await new Promise((res) => {
+      const rq = require("http").request({ host: "127.0.0.1", port: PORT, method: "POST", path: "//", headers: { Origin: ORIGIN } },
+        (rs) => { rs.resume(); res(rs.statusCode); });
+      rq.on("error", (e) => res(e.code)); rq.end("x");
+    });
+    check("path // gets an answer (400)", odd === 400, String(odd));
+    const alive = await fetch(`${base}/save`, { method: "OPTIONS", headers: { Origin: ORIGIN } }).then((x) => x.status, () => "server is down");
+    check("the bridge still runs after it", alive === 204, String(alive));
+
     const all = fs.readdirSync(dir, { recursive: true }).sort().join(",");
     check("only the 2 expected files exist", all === "chatgpt,chatgpt/a--whole--x-files,chatgpt/a--whole--x-files/01-pic.png,chatgpt/a--whole--x.md", all);
   } finally {

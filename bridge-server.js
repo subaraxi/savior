@@ -78,7 +78,9 @@ const server = http.createServer((req, res) => {
   const allowed = /^(chrome|moz)-extension:\/\/[a-z0-9-]+$/i.test(origin);
   if (!allowed) return reply(res, 403, { success: false, error: "origin not allowed" });
   if (req.method === "OPTIONS") return reply(res, 204, null, origin);
-  const url = new URL(req.url, "http://127.0.0.1");
+  let url;
+  try { url = new URL(req.url, "http://127.0.0.1"); }
+  catch (e) { return reply(res, 400, { success: false, error: "bad address" }, origin); } // e.g. "//"
   const route = url.pathname;
   if (req.method !== "POST" || (route !== "/save" && route !== "/file"))
     return reply(res, 404, { success: false, error: "not found" }, origin);
