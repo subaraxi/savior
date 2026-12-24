@@ -1,6 +1,6 @@
 # Savior — Privacy Policy
 
-Last updated: 2026-12-05. Applies to Savior version 3.0.0 and later.
+Last updated: 2026-12-24. Applies to Savior version 3.0.0 and later.
 
 Savior is a browser extension. It saves your own AI chat as a Markdown file on your computer.
 It works with ChatGPT, Gemini, Claude and Qwen. It is not made by, or linked to, OpenAI, Google, Anthropic or Alibaba.
@@ -23,8 +23,8 @@ Savior reads only the text that is on the screen. It does not use your login, it
 login tokens, and it makes no network requests of its own. To load older messages of a long chat, it scrolls
 the chat page, as you would.
 
-The "Diagnose" button saves a small report about how the page is built (element names, counts and very short
-bits of text). It is saved on your computer, like a chat. It is never sent anywhere. You can choose to share it
+The "Diagnose" button saves a small report about how the page is built (element names, counts and
+text lengths). It has no chat text, no chat title and no chat address. It is saved on your computer, like a chat. It is never sent anywhere. You can choose to share it
 with someone when you report a problem.
 
 ## Where it is saved

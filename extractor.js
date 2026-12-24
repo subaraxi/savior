@@ -17,6 +17,7 @@
       assistant: ["model-response"],
       assistantInner: ["message-content", ".markdown"],
       labels: { user: /^\s*You said\s*/, assistant: /^\s*Gemini said\s*/ },
+      preview: true, // prompts come with a one-line preview, see clean()
       // Each turn (prompt + answer) sits in a div with a stable id, seen in a
       // real diagnose file on 2026-11-05: <div class="conversation-container" id="0123456789abcdef">  (id changed for privacy)
       turnId: (el) => { const c = el.closest(".conversation-container[id]"); return c ? c.id : ""; },
@@ -62,24 +63,30 @@
     return all.filter((el) => !all.some((o) => o !== el && o.contains(el)));
   }
 
-  function innerOrSelf(el, selectors) {
+  // The text of a message: every text block of the first selector that finds any
+  // (one answer can have more than one block), or else the whole element.
+  function textOf(el, selectors) {
     for (const s of selectors) {
-      const found = el.querySelector(s);
-      if (found && found.innerText.trim()) return found;
+      const texts = outermost(el, [s]).map((e) => e.innerText || "").filter((t) => t.trim());
+      if (texts.length) return texts.join("\n\n");
     }
-    return el;
+    return el.innerText || "";
   }
 
   // Gemini puts a hidden "You said" label and a one-line preview ending in "…"
   // before the full prompt. Seen in a real export on 2026-11-05:
   //   "You said thanks, that is close, but ... exp…\n\nthanks, that is close, but ..."
-  function clean(text, labelRe) {
+  // Only for Gemini prompts (preview = true). Anywhere else, two equal lines are
+  // the user's own text and both stay.
+  function clean(text, labelRe, preview = true) {
     let t = text.replace(/\r/g, "").replace(/ /g, " ");
     if (labelRe) t = t.replace(labelRe, "");
     const lines = t.split("\n");
     const first = lines[0].trim();
     const rest = lines.slice(1).join("\n").trim();
-    if (first.endsWith("…")) {
+    if (!preview) {
+      // nothing to remove
+    } else if (first.endsWith("…")) {
       const stem = first.slice(0, -1).trim();
       if (stem && rest.startsWith(stem.slice(0, Math.min(stem.length, 40)))) t = rest;
     } else if (first && rest === first) {
@@ -103,9 +110,10 @@
     );
     return keep
       .map((m) => {
-        const inner = innerOrSelf(m.el, m.role === "user" ? adapter.userInner : adapter.assistantInner);
+        const user = m.role === "user";
+        const text = textOf(m.el, user ? adapter.userInner : adapter.assistantInner);
         const tid = adapter.turnId ? adapter.turnId(m.el) : "";
-        return { role: m.role, text: clean(inner.innerText || "", adapter.labels[m.role]), el: m.el,
+        return { role: m.role, text: clean(text, adapter.labels[m.role], !!adapter.preview && user), el: m.el,
                  id: tid ? tid + ":" + m.role : "" };
       })
       .filter((m) => m.text.length > 0);
@@ -119,6 +127,8 @@
   // time, take a snapshot at every stop, and stitch the snapshots together.
 
   const key = (m) => m.id || m.role + "\u0000" + m.text;
+  // Also changes when the text of a message grows (an answer still being written).
+  const sig = (m) => key(m) + "\u0000" + m.text.length;
 
   // Stitch snapshot S onto the list M collected so far.
   // Find the longest k where the last k items of M equal the first k items of S,
@@ -137,6 +147,18 @@
       let same = true;
       for (let i = 0; i < s.length && same; i++) same = m[j + i] === s[i];
       if (same) return 0;
+    }
+    // An answer still being written has new text at every look, so nothing above
+    // matches. Then compare by page element, and keep the longer text. At least
+    // one message must really be the same one: some sites reuse elements.
+    const grew = (x, y) => x.text.startsWith(y.text) || y.text.startsWith(x.text);
+    for (let k = Math.min(m.length, s.length); k > 0; k--) {
+      const old = M.slice(M.length - k);
+      if (!old.every((x, i) => key(x) === key(S[i]) || (x.el && x.el === S[i].el && x.role === S[i].role))) continue;
+      if (!old.some((x, i) => key(x) === key(S[i]) || grew(x, S[i]))) continue;
+      old.forEach((x, i) => { if (S[i].text.length > x.text.length) M[M.length - k + i] = S[i]; });
+      M.push(...S.slice(k));
+      return 0;
     }
     M.push(...S);
     return M.length === S.length ? 0 : 1;
@@ -175,7 +197,14 @@
     return box && box !== document.documentElement ? box : document.scrollingElement;
   }
 
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Only one run at a time: if the popup is closed and opened again, the old run
+  // would go on scrolling the same page and both would read a mixed-up chat.
+  let run = null; // set by __saviorExtract, also kept in window.__saviorRun
+  async function sleep(ms) {
+    const mine = run;
+    await new Promise((r) => setTimeout(r, ms));
+    if (window.__saviorRun !== mine) throw new Error("Stopped: a newer Savior run started on this page.");
+  }
 
   // Wait until the page stops changing (same snapshot for 500 ms), at most 4 s.
   async function settle(adapter) {
@@ -184,16 +213,26 @@
     while (Date.now() - start < 4000) {
       await sleep(150);
       snap = collect(adapter);
-      const sig = snap.map(key).join("\u0001");
-      if (sig !== prev) { prev = sig; since = Date.now(); }
+      const now = snap.map(sig).join("\u0001");
+      if (now !== prev) { prev = now; since = Date.now(); }
       else if (Date.now() - since >= 500) break;
     }
     return snap;
   }
 
-  const short = (m) => (m.role === "user" ? "U:" : "A:") + (m.id ? m.id.slice(0, 6) + ":" : "") + m.text.length + ":" + m.text.replace(/\s+/g, " ").slice(0, 18);
+  // A message in the log: "U#3:120" = prompt, third different message seen, 120
+  // characters. Never its text or its id: a diagnose file is made to be shared.
+  function shortener() {
+    const seen = new Map();
+    return (m) => {
+      const k = key(m);
+      if (!seen.has(k)) seen.set(k, seen.size + 1);
+      return `${m.role === "user" ? "U" : "A"}#${seen.get(k)}:${m.text.length}`;
+    };
+  }
 
   async function harvest(adapter, mode, log, trace) {
+    const short = shortener();
     const box = findScrollBox(adapter);
     if (!box) { log.push("no scroll box found; read the page as it is"); return { msgs: collect(adapter), gaps: null }; }
 
@@ -225,30 +264,39 @@
     //    scroll position itself when the page swaps messages. Moving to a
     //    message keeps it in the next snapshot, so snapshots always overlap.
     const M = snap.slice();
-    let gaps = 0, steps = 0, sameEnd = 0, lastKey = snap.length ? key(snap[snap.length - 1]) : "";
+    let gaps = 0, steps = 0, sameEnd = 0, lastKey = snap.length ? sig(snap[snap.length - 1]) : "";
+    if (same < 3) { gaps++; log.push("the top of the chat was not reached for sure"); }
     while (steps < 2000 && sameEnd < 3 && snap.length) {
       steps++;
       snap[snap.length - 1].el.scrollIntoView({ block: "start" });
       snap = await settle(adapter);
+      // No messages at all: the page is loading. Wait more; if they never come
+      // back, the rest is missing, so count a gap (the popup then warns).
+      for (let i = 0; i < 5 && !snap.length; i++) { await sleep(1500); snap = await settle(adapter); }
+      if (!snap.length) { gaps++; log.push(`walk ${steps}: no messages on the page any more`); break; }
       const g = stitch(M, snap); gaps += g;
       if (trace) {
         log.push(`walk ${steps}: scrollTop=${Math.round(box.scrollTop)} gap=${g} total=${M.length}`);
         log.push("   " + snap.map(short).join(" | "));
       }
-      const k = snap.length ? key(snap[snap.length - 1]) : "";
+      const k = sig(snap[snap.length - 1]);
       sameEnd = k === lastKey ? sameEnd + 1 : 0;
       lastKey = k;
     }
+    if (steps >= 2000 && sameEnd < 3) { gaps++; log.push("stopped before the end of the chat: too long"); }
     log.push(`walked ${steps} screens, ${M.length} messages, ${gaps} gaps`);
     return { msgs: M, gaps };
   }
 
   // "Diagnose" button: saves what the page looks like and every step of a walk,
   // so a problem on the real site can be read from a file instead of guessed.
+  // Attribute values can hold chat text or ids, so only these are written out;
+  // for any other attribute, only its name.
+  const SAFE_ATTRS = new Set(["class", "role", "data-testid", "data-test-id", "data-message-author-role", "data-is-streaming"]);
   function desc(el) {
     if (!el || !el.tagName) return String(el);
     const attrs = Array.from(el.attributes).filter((a) => a.name !== "style")
-      .map((a) => `${a.name}=${JSON.stringify(a.value.slice(0, 60))}`).join(" ");
+      .map((a) => SAFE_ATTRS.has(a.name) ? `${a.name}=${JSON.stringify(a.value.slice(0, 60))}` : a.name).join(" ");
     return `<${el.tagName.toLowerCase()} ${attrs}>`;
   }
 
@@ -258,6 +306,7 @@
     out.push(`scroll box: ${desc(box)}`);
     if (box) out.push(`  scrollTop=${Math.round(box.scrollTop)} scrollHeight=${box.scrollHeight} clientHeight=${box.clientHeight} overflowAnchor=${getComputedStyle(box).overflowAnchor}`);
     const snap = collect(adapter);
+    const short = shortener();
     out.push(`messages on the page now: ${snap.length} (hidden: ${snap.filter((m) => !m.el.getClientRects().length).length}, with turn id: ${snap.filter((m) => m.id).length})`);
     out.push(`chat boxes on the page: infinite-scroller=${document.querySelectorAll("infinite-scroller").length} chat-history-container=${document.querySelectorAll('[data-test-id="chat-history-container"]').length}`);
     for (const m of snap.slice(0, 4)) {
@@ -274,7 +323,7 @@
     out.push("", `walk took ${Math.round((Date.now() - t0) / 1000)} s, ${msgs.length} messages, gaps=${gaps}`, ...log);
     const now = new Date();
     const stamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19).toLowerCase();
-    const content = `---\nplatform: ${platform}\nmode: diagnose\nsource: ${yamlStr(opts.url || location.href)}\nexported: ${now.toISOString()}\n---\n\n\`\`\`\n${out.join("\n")}\n\`\`\`\n`;
+    const content = `---\nplatform: ${platform}\nmode: diagnose\nsite: ${yamlStr(opts.host || location.hostname)}\nexported: ${now.toISOString()}\n---\n\n\`\`\`\n${out.join("\n")}\n\`\`\`\n`;
     const prompts = msgs.filter((m) => m.role === "user").length;
     return { ok: true, platform, filename: `savior-diagnose--${stamp}.md`, content,
              counts: { prompts, answers: msgs.length - prompts, saved: msgs.length, gaps } };
@@ -288,6 +337,7 @@
     const host = opts.host || location.hostname;
     const [platform, adapter] = pickAdapter(host);
     if (!adapter) return { ok: false, error: `Unknown site: ${host}` };
+    run = window.__saviorRun = {}; // stops an older run, see sleep()
 
     const log = [];
     if (mode === "diagnose") return diagnose(platform, adapter, opts);
@@ -307,8 +357,8 @@
     if (!picked.length) return { ok: false, error: "Found no messages. Nothing saved." };
 
     const rawTitle = (document.title || "chat").replace(adapter.titleSuffix, "").trim() || "chat";
-    const slug = rawTitle.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "").slice(0, 80) || "chat";
+    const slug = rawTitle.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "") // é -> e
+      .replace(/[^a-z0-9]+/g, "-").slice(0, 81).replace(/^-+/, "").slice(0, 80).replace(/-+$/, "") || "chat";
     const now = new Date();
     // Lower case: file names are only [a-z0-9._-] (saver.js refuses others; "T" was refused).
     const stamp = now.toISOString().replace(/[:.]/g, "-").slice(0, 19).toLowerCase();

@@ -18,11 +18,12 @@ decision, 2026-12-05, because of OpenAI's terms). So no pictures or files. Do no
 - `store/`: policy check, privacy policy, listing and permission texts. Never in the zip.
 - `test/`: plain Node tests, no npm packages.
 
-## Tests (run all five; each must exit 0)
+## Tests (run all six; each must exit 0)
 ```bash
 node test/bridge-test.js
 node test/clean-test.js
 node test/stitch-test.js
+node test/harvest-test.js
 node test/saver-test.js
 node test/build-test.js
 ```

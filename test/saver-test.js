@@ -242,7 +242,8 @@ const md = (filename = "a--whole--x.md", platform = "chatgpt", content = "## Pro
     const pr = say("prompts", { prompts: 5, answers: 5, saved: 5 });
     check("message, prompts only", pr === "Saved your 5 prompts (no answers)", pr);
     const last = say("last", { prompts: 5, answers: 5, saved: 1 });
-    check("message, last prompt", last === "Saved your last prompt (prompt 5 of 5)", last);
+    // No number here: a long chat keeps only its last part on the page, so "5 of 5" can be false.
+    check("message, last prompt", last === "Saved your last prompt", last);
     const one = say("whole", { prompts: 1, answers: 1, saved: 2 });
     check("message, singular", one === "Saved the whole chat: 1 prompt and 1 answer", one);
     const diag = say("diagnose", { prompts: 5, answers: 5, saved: 10 });
