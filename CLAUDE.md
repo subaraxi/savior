@@ -30,7 +30,7 @@ node test/build-test.js
 A new test must be seen failing without the fix, then passing with it.
 
 ## Git and GitHub
-- Repo: private, `github.com/subaraxi/savior`, default branch `main`.
+- Repo: PUBLIC since 2026-12-24 (everyone sees every push), `github.com/subaraxi/savior`, default branch `main`.
 - On the owner's Legion, git pushes with **SSH**: remote `git@github.com:subaraxi/savior.git`.
 - On the Legion, Claude runs inside a container without git or gh. Run them on the host:
   `distrobox-host-exec git ...` and `distrobox-host-exec /home/linuxbrew/.linuxbrew/bin/gh ...`.
